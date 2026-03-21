@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>NOx AI · Admin Console | License Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-dark: #060a12;
+            --bg-surface: rgba(12, 18, 32, 0.85);
+            --card-bg: rgba(16, 22, 38, 0.9);
+            --primary: #6c8cff;
+            --primary-dim: rgba(108, 140, 255, 0.12);
+            --primary-glow: rgba(108, 140, 255, 0.3);
+            --accent: #34d9c3;
+            --accent-dim: rgba(52, 217, 195, 0.12);
+            --danger: #ff5a72;
+            --danger-dim: rgba(255, 90, 114, 0.12);
+            --warning: #f5b731;
+            --warning-dim: rgba(245, 183, 49, 0.12);
+            --success: #2dd47a;
+            --success-dim: rgba(45, 212, 122, 0.12);
+            --text-main: #e8edf8;
+            --text-muted: #7a8db5;
+            --text-dim: #4a5a7a;
+            --border: rgba(255, 255, 255, 0.06);
+            --border-focus: rgba(108, 140, 255, 0.4);
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+            --shadow-md: 0 8px 32px rgba(0,0,0,0.3);
+            --shadow-lg: 0 16px 48px rgba(0,0,0,0.4);
+            --transition: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-dark);
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #particles-js {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0; opacity: 0.3;
+        }
+
+        .admin-wrapper {
+            position: relative; z-index: 10;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.25rem;
+        }
+
+        /* ── Toast Notification ── */
+        .toast {
+            position: fixed; bottom: 24px; right: 24px;
+            padding: 14px 22px;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem; font-weight: 500;
+            color: white;
+            z-index: 9999;
+            transform: translateY(120%);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: var(--shadow-md);
+            max-width: 360px;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast-success { background: linear-gradient(135deg, #1a8a52, #22a366); }
+        .toast-error { background: linear-gradient(135deg, #c23050, #e04060); }
+        .toast-info { background: linear-gradient(135deg, #3a5cd0, #5070e8); }
+
+        /* ── Login Screen ── */
+        .login-overlay {
+            position: fixed; inset: 0;
+            background: rgba(4, 6, 14, 0.92);
+            backdrop-filter: blur(20px);
+            z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .login-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(24px);
+            border-radius: var(--radius-xl);
+            padding: 2.5rem 2rem;
+            width: 92%; max-width: 400px;
+            border: 1px solid var(--border);
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .login-icon {
+            width: 72px; height: 72px;
+            background: var(--primary-dim);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 1.25rem;
+            font-size: 1.8rem; color: var(--primary);
+        }
+
+        .login-card h2 {
+            font-size: 1.5rem; font-weight: 700;
+            margin-bottom: 0.35rem;
+            color: var(--text-main);
+        }
+
+        .login-card > p {
+            font-size: 0.85rem; color: var(--text-muted);
+            margin-bottom: 1.75rem;
+        }
+
+        .input-group-admin {
+            margin-bottom: 1.25rem;
+            position: relative;
+        }
+
+        .input-group-admin input {
+            width: 100%;
+            padding: 0.85rem 1rem 0.85rem 2.8rem;
+            background: rgba(0,0,0,0.4);
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 0.95rem;
+            color: var(--text-main);
+            font-family: inherit;
+            transition: border-color var(--transition);
+        }
+
+        .input-group-admin input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-dim);
+        }
+
+        .input-group-admin input::placeholder { color: var(--text-dim); }
+
+        .input-group-admin > i {
+            position: absolute; left: 1rem; top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted); font-size: 0.85rem;
+        }
+
+        .toggle-password {
+            position: absolute; right: 1rem; top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer; color: var(--text-muted);
+            background: none; border: none; font-size: 0.9rem;
+            padding: 4px;
+        }
+
+        .login-btn {
+            background: linear-gradient(135deg, var(--primary), #4a6ae0);
+            width: 100%; padding: 0.85rem;
+            border: none; border-radius: var(--radius-md);
+            font-weight: 600; font-size: 0.95rem;
+            color: white; cursor: pointer;
+            font-family: inherit;
+            transition: all var(--transition);
+            box-shadow: 0 4px 16px rgba(108, 140, 255, 0.25);
+        }
+
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(108, 140, 255, 0.35); }
+        .login-btn:active { transform: scale(0.97); }
+
+        .error-msg {
+            color: var(--danger); font-size: 0.8rem;
+            margin-top: 0.75rem; display: none;
+            font-weight: 500;
+        }
+
+        /* ── Main Dashboard ── */
+        .main-dashboard { display: none; animation: fadeIn 0.5s ease-out; }
+
+        .admin-header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 1rem;
+            margin-bottom: 1.75rem; padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo-area {
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .logo-area i { font-size: 1.5rem; color: var(--warning); }
+        .logo-area h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+
+        .badge-admin {
+            background: var(--success-dim);
+            padding: 0.3rem 0.75rem; border-radius: var(--radius-sm);
+            font-size: 0.7rem; font-weight: 600;
+            color: var(--success);
+            display: flex; align-items: center; gap: 5px;
+        }
+
+        .badge-admin::before {
+            content: ''; width: 6px; height: 6px;
+            background: var(--success); border-radius: 50%;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            padding: 0.55rem 1.2rem; border-radius: var(--radius-md);
+            color: var(--text-muted); cursor: pointer;
+            font-family: inherit; font-size: 0.8rem; font-weight: 500;
+            transition: all var(--transition);
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .logout-btn:hover { background: var(--danger-dim); color: var(--danger); border-color: rgba(255,90,114,0.2); }
+
+        /* ── Stats Grid ── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 480px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+        .stat-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border-radius: var(--radius-lg);
+            padding: 1.1rem 0.75rem;
+            text-align: center;
+            border: 1px solid var(--border);
+            transition: all var(--transition);
+        }
+
+        .stat-card:hover { border-color: var(--border-focus); transform: translateY(-2px); }
+
+        .stat-value { font-size: 1.8rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+        .stat-label { font-size: 0.65rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.06em; margin-top: 4px; font-weight: 500; }
+
+        /* ── Card Panels ── */
+        .card-panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border-radius: var(--radius-xl);
+            padding: 1.5rem;
+            margin-bottom: 1.25rem;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-title {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 1rem; font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-main);
+        }
+
+        .card-title i { color: var(--primary); font-size: 0.9rem; }
+
+        .form-row {
+            display: flex; flex-wrap: wrap;
+            gap: 0.75rem; align-items: flex-end;
+        }
+
+        .form-group { flex: 1; min-width: 120px; }
+
+        .form-group label {
+            display: block; font-size: 0.65rem;
+            text-transform: uppercase; letter-spacing: 0.05em;
+            color: var(--text-muted); margin-bottom: 0.3rem; font-weight: 600;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            background: rgba(0,0,0,0.35);
+            border: 1px solid var(--border);
+            padding: 0.6rem 0.85rem;
+            border-radius: var(--radius-sm);
+            color: var(--text-main);
+            font-family: inherit; font-size: 0.85rem;
+            transition: border-color var(--transition);
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-dim);
+        }
+
+        .form-group select { cursor: pointer; }
+        .form-group select option { background: #0d1420; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #4a6ae0);
+            border: none; padding: 0.6rem 1.4rem;
+            border-radius: var(--radius-sm);
+            color: white; font-weight: 600; font-size: 0.8rem;
+            cursor: pointer; font-family: inherit;
+            transition: all var(--transition);
+            white-space: nowrap;
+            display: flex; align-items: center; gap: 6px;
+            box-shadow: 0 2px 12px rgba(108,140,255,0.2);
+        }
+
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(108,140,255,0.3); }
+        .btn-primary:active { transform: scale(0.97); }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            padding: 0.6rem 1rem; border-radius: var(--radius-sm);
+            cursor: pointer; color: var(--text-main);
+            font-family: inherit; font-size: 0.8rem; font-weight: 500;
+            transition: all var(--transition);
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .btn-secondary:hover { background: rgba(255,255,255,0.08); border-color: var(--border-focus); }
+
+        .btn-danger {
+            background: var(--danger-dim);
+            border: 1px solid rgba(255,90,114,0.15);
+            padding: 0.6rem 1rem; border-radius: var(--radius-sm);
+            cursor: pointer; color: var(--danger);
+            font-family: inherit; font-size: 0.8rem; font-weight: 500;
+            transition: all var(--transition);
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .btn-danger:hover { background: rgba(255,90,114,0.2); }
+
+        /* ── Key Display ── */
+        .key-display-card {
+            background: rgba(0,0,0,0.35);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            margin-top: 0.75rem;
+            display: none;
+            border-left: 3px solid var(--success);
+            animation: slideUp 0.3s ease-out;
+        }
+
+        .generated-key {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85rem; font-weight: 600;
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem 0.85rem;
+            border-radius: var(--radius-sm);
+            display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; gap: 8px;
+            color: var(--success);
+        }
+
+        /* ── Keys List ── */
+        .keys-header {
+            display: flex; justify-content: space-between;
+            flex-wrap: wrap; gap: 0.75rem;
+            margin-bottom: 1rem; align-items: center;
+        }
+
+        .filter-group { display: flex; gap: 4px; flex-wrap: wrap; }
+
+        .filter-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid transparent;
+            padding: 0.4rem 0.9rem; border-radius: var(--radius-sm);
+            color: var(--text-muted); cursor: pointer;
+            font-family: inherit; font-size: 0.75rem; font-weight: 500;
+            transition: all var(--transition);
+        }
+
+        .filter-btn:hover { background: rgba(255,255,255,0.06); }
+
+        .filter-btn.active {
+            background: var(--primary-dim);
+            color: var(--primary);
+            border-color: rgba(108, 140, 255, 0.2);
+        }
+
+        #search-keys {
+            background: rgba(0,0,0,0.35);
+            border: 1px solid var(--border);
+            padding: 0.4rem 0.9rem;
+            border-radius: var(--radius-sm);
+            color: var(--text-main);
+            width: 200px; font-family: inherit; font-size: 0.8rem;
+            transition: border-color var(--transition);
+        }
+
+        #search-keys:focus { outline: none; border-color: var(--primary); }
+        #search-keys::placeholder { color: var(--text-dim); }
+
+        .keys-list {
+            max-height: 480px;
+            overflow-y: auto;
+            display: flex; flex-direction: column;
+            gap: 0.5rem;
+            padding-right: 4px;
+        }
+
+        .key-item {
+            background: rgba(255,255,255,0.02);
+            border-radius: var(--radius-md);
+            padding: 0.85rem 1rem;
+            display: flex; flex-wrap: wrap;
+            align-items: center; justify-content: space-between;
+            gap: 0.75rem;
+            border: 1px solid var(--border);
+            transition: all var(--transition);
+        }
+
+        .key-item:hover { border-color: var(--border-focus); background: rgba(255,255,255,0.03); }
+
+        .key-info { flex: 3; min-width: 200px; }
+
+        .key-code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 600; font-size: 0.8rem;
+            background: rgba(0,0,0,0.3);
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 0.2rem 0.65rem;
+            border-radius: var(--radius-sm);
+            color: var(--text-main);
+        }
+
+        .key-meta {
+            display: flex; flex-wrap: wrap;
+            gap: 0.75rem; margin-top: 0.4rem;
+            font-size: 0.65rem; color: var(--text-muted);
+        }
+
+        .key-meta span { display: flex; align-items: center; gap: 4px; }
+
+        .key-status {
+            padding: 0.25rem 0.75rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.65rem; font-weight: 700;
+            letter-spacing: 0.04em; text-transform: uppercase;
+        }
+
+        .status-active { color: var(--success); background: var(--success-dim); }
+        .status-expired { color: var(--danger); background: var(--danger-dim); }
+        .status-limited { color: var(--warning); background: var(--warning-dim); }
+        .status-inactive { color: var(--text-muted); background: rgba(255,255,255,0.05); }
+
+        .key-actions { display: flex; gap: 4px; }
+
+        .action-btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            width: 32px; height: 32px;
+            border-radius: var(--radius-sm);
+            cursor: pointer; color: var(--text-muted);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.75rem;
+            transition: all var(--transition);
+        }
+
+        .action-btn:hover { border-color: var(--border-focus); }
+        .action-btn-copy:hover { background: var(--primary-dim); color: var(--primary); }
+        .action-btn-deactivate:hover { background: var(--danger-dim); color: var(--danger); }
+        .action-btn-extend:hover { background: var(--accent-dim); color: var(--accent); }
+
+        .footer {
+            margin-top: 1.5rem; text-align: center;
+            font-size: 0.7rem; color: var(--text-dim);
+            padding: 1rem 0;
+        }
+
+        .empty-state {
+            text-align: center; padding: 2.5rem 1rem;
+            color: var(--text-muted);
+        }
+
+        .empty-state i { font-size: 2rem; margin-bottom: 0.75rem; display: block; color: var(--text-dim); }
+        .empty-state p { font-size: 0.85rem; }
+
+        /* ── Confirm Modal ── */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(4, 6, 14, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 200;
+            display: none; align-items: center; justify-content: center;
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        .modal-overlay.show { display: flex; }
+
+        .modal-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 1.75rem;
+            width: 90%; max-width: 380px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .modal-card h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .modal-card p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem; }
+
+        .modal-actions { display: flex; gap: 0.5rem; justify-content: center; }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(108,140,255,0.25); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(108,140,255,0.4); }
+
+        /* ── Animations ── */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* ── Loading skeleton ── */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: var(--radius-sm);
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* ── Responsive ── */
+        @media (max-width: 600px) {
+            .admin-wrapper { padding: 0.75rem; }
+            .card-panel { padding: 1rem; border-radius: var(--radius-lg); }
+            .stat-value { font-size: 1.4rem; }
+            .keys-header { flex-direction: column; align-items: stretch; }
+            #search-keys { width: 100%; }
+            .key-item { padding: 0.75rem; }
+            .login-card { padding: 2rem 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="particles-js"></div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Confirm Modal -->
+<div id="confirm-modal" class="modal-overlay">
+    <div class="modal-card">
+        <h3 id="modal-title">Confirm</h3>
+        <p id="modal-message">Are you sure?</p>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+            <button id="modal-confirm-btn" class="btn-primary">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<div class="admin-wrapper">
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-overlay">
+        <div class="login-card">
+            <div class="login-icon"><i class="fas fa-shield-halved"></i></div>
+            <h2>NOx AI Admin</h2>
+            <p>License Management Console</p>
+            <div class="input-group-admin">
+                <i class="fas fa-lock"></i>
+                <input type="password" id="admin-password" placeholder="Administrator password" autocomplete="off">
+                <button class="toggle-password" onclick="togglePasswordVisibility()" type="button">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+            <button class="login-btn" onclick="loginAdmin()"><i class="fas fa-arrow-right-to-bracket"></i> Authenticate</button>
+            <div id="login-error" class="error-msg"><i class="fas fa-circle-exclamation"></i> Invalid password</div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="main-content" class="main-dashboard">
+        <div class="admin-header">
+            <div class="logo-area">
+                <i class="fas fa-crown"></i>
+                <h1>NOx AI · ADMIN</h1>
+                <div class="badge-admin">LIVE</div>
+            </div>
+            <button class="logout-btn" onclick="logoutAdmin()"><i class="fas fa-arrow-right-from-bracket"></i> Exit</button>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid" id="stats-container">
+            <div class="stat-card"><div class="stat-value skeleton" style="height:36px;width:60px;margin:0 auto;"></div><div class="stat-label">Total Keys</div></div>
+            <div class="stat-card"><div class="stat-value skeleton" style="height:36px;width:60px;margin:0 auto;"></div><div class="stat-label">Active</div></div>
+            <div class="stat-card"><div class="stat-value skeleton" style="height:36px;width:60px;margin:0 auto;"></div><div class="stat-label">Expired</div></div>
+            <div class="stat-card"><div class="stat-value skeleton" style="height:36px;width:60px;margin:0 auto;"></div><div class="stat-label">Device Full</div></div>
+            <div class="stat-card"><div class="stat-value skeleton" style="height:36px;width:60px;margin:0 auto;"></div><div class="stat-label">Devices</div></div>
+        </div>
+
+        <!-- Generate License -->
+        <div class="card-panel">
+            <div class="card-title"><i class="fas fa-key"></i> Generate License Key</div>
+            <div class="form-row">
+                <div class="form-group"><label>Prefix</label><input type="text" id="key-prefix" value="NOX" maxlength="8"></div>
+                <div class="form-group"><label>Duration</label><input type="number" id="time-value" value="30" min="1" max="9999"></div>
+                <div class="form-group"><label>Unit</label>
+                    <select id="time-unit">
+                        <option value="minutes">Minutes</option>
+                        <option value="hours">Hours</option>
+                        <option value="days" selected>Days</option>
+                        <option value="months">Months</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Device Limit</label><input type="number" id="device-limit" value="3" min="1" max="100"></div>
+                <div class="form-group"><button class="btn-primary" onclick="generateKey()" style="width:100%;justify-content:center;"><i class="fas fa-plus"></i> Generate</button></div>
+            </div>
+            <div id="key-display" class="key-display-card">
+                <div class="generated-key">
+                    <span id="generated-key-value">—</span>
+                    <button class="btn-secondary" onclick="copyGeneratedKey()"><i class="fas fa-copy"></i> Copy</button>
+                </div>
+                <div id="key-details" style="margin-top:8px; font-size:0.75rem; color:var(--text-muted);"></div>
+            </div>
+        </div>
+
+        <!-- Bulk Generator -->
+        <div class="card-panel">
+            <div class="card-title"><i class="fas fa-layer-group"></i> Bulk Generator</div>
+            <div class="form-row">
+                <div class="form-group"><label>Count (2–50)</label><input type="number" id="bulk-count" value="5" min="2" max="50"></div>
+                <div class="form-group"><label>Duration</label><input type="number" id="bulk-time-value" value="30" min="1"></div>
+                <div class="form-group"><label>Unit</label>
+                    <select id="bulk-time-unit">
+                        <option value="minutes">Minutes</option>
+                        <option value="hours">Hours</option>
+                        <option value="days" selected>Days</option>
+                        <option value="months">Months</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Device Limit</label><input type="number" id="bulk-device-limit" value="2" min="1"></div>
+                <div class="form-group"><button class="btn-primary" onclick="generateBulkKeys()" style="width:100%;justify-content:center;"><i class="fas fa-bolt"></i> Generate Bulk</button></div>
+            </div>
+            <div id="bulk-progress" style="display:none; margin-top:0.75rem;">
+                <div style="background:rgba(0,0,0,0.3); border-radius:8px; overflow:hidden; height:6px;">
+                    <div id="bulk-bar" style="height:100%; background:var(--primary); width:0%; transition:width 0.3s;"></div>
+                </div>
+                <p id="bulk-status" style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;"></p>
+            </div>
+        </div>
+
+        <!-- Export Section -->
+        <div class="card-panel">
+            <div class="card-title"><i class="fas fa-download"></i> Export & Tools</div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn-secondary" onclick="exportKeysCSV()"><i class="fas fa-file-csv"></i> Export CSV</button>
+                <button class="btn-secondary" onclick="exportKeysJSON()"><i class="fas fa-file-code"></i> Export JSON</button>
+                <button class="btn-danger" onclick="confirmDeleteExpired()"><i class="fas fa-trash-alt"></i> Purge Expired</button>
+                <button class="btn-danger" onclick="confirmDeleteAll()"><i class="fas fa-skull-crossbones"></i> Delete All</button>
+            </div>
+        </div>
+
+        <!-- License List -->
+        <div class="card-panel">
+            <div class="card-title"><i class="fas fa-list"></i> License Inventory</div>
+            <div class="keys-header">
+                <div class="filter-group">
+                    <button class="filter-btn active" onclick="filterKeys('all', this)">All</button>
+                    <button class="filter-btn" onclick="filterKeys('active', this)">Active</button>
+                    <button class="filter-btn" onclick="filterKeys('expired', this)">Expired</button>
+                    <button class="filter-btn" onclick="filterKeys('limited', this)">Full</button>
+                    <button class="filter-btn" onclick="filterKeys('inactive', this)">Inactive</button>
+                </div>
+                <input type="text" id="search-keys" placeholder="Search keys..." oninput="loadKeys()">
+            </div>
+            <div id="keys-list" class="keys-list">
+                <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading licenses...</p></div>
+            </div>
+            <div id="keys-count" style="font-size:0.7rem; color:var(--text-dim); margin-top:0.5rem; text-align:right;"></div>
+        </div>
+
+        <div class="footer">
+            <i class="fas fa-shield-halved"></i> NOx AI License Authority · <span id="current-time"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ADMIN_PASS = "456";
+    let database = null;
+    let currentFilter = 'all';
+    let allKeysCache = [];
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAbPNhYFt86pVVPNTJykf-5gquee2qrau4",
+        authDomain: "nox-ai-e9470.firebaseapp.com",
+        databaseURL: "https://nox-ai-e9470-default-rtdb.firebaseio.com",
+        projectId: "nox-ai-e9470",
+        storageBucket: "nox-ai-e9470.firebasestorage.app",
+        messagingSenderId: "681599456364",
+        appId: "1:681599456364:android:edee670e2b5f1747d8b449"
+    };
+
+    // ── Toast System ──
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('toast');
+        toast.className = 'toast toast-' + type;
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toast._timeout);
+        toast._timeout = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // ── Modal System ──
+    let modalCallback = null;
+    function showModal(title, message, onConfirm, btnText = 'Confirm', btnClass = 'btn-primary') {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-message').textContent = message;
+        const btn = document.getElementById('modal-confirm-btn');
+        btn.textContent = btnText;
+        btn.className = btnClass;
+        btn.onclick = () => { closeModal(); onConfirm(); };
+        document.getElementById('confirm-modal').classList.add('show');
+    }
+    function closeModal() { document.getElementById('confirm-modal').classList.remove('show'); }
+
+    // ── Particles ──
+    if (typeof particlesJS !== 'undefined') {
+        particlesJS("particles-js", {
+            particles: {
+                number: { value: 40, density: { enable: true, value_area: 1000 } },
+                color: { value: "#6c8cff" },
+                shape: { type: "circle" },
+                opacity: { value: 0.2, random: true },
+                size: { value: 2, random: true },
+                line_linked: { enable: true, distance: 140, color: "#6c8cff", opacity: 0.08, width: 1 },
+                move: { enable: true, speed: 0.6, direction: "none", out_mode: "bounce" }
+            }
+        });
+    }
+
+    // ── Clock ──
+    setInterval(() => {
+        const el = document.getElementById('current-time');
+        if (el) el.textContent = new Date().toLocaleString();
+    }, 1000);
+
+    // ── Password Toggle ──
+    function togglePasswordVisibility() {
+        const pwd = document.getElementById('admin-password');
+        const icon = document.querySelector('.toggle-password i');
+        pwd.type = pwd.type === 'password' ? 'text' : 'password';
+        icon.className = pwd.type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
+    }
+
+    // ── Enter key login ──
+    document.getElementById('admin-password').addEventListener('keydown', e => {
+        if (e.key === 'Enter') loginAdmin();
+    });
+
+    // ── Login ──
+    function loginAdmin() {
+        const pwd = document.getElementById('admin-password').value;
+        if (pwd !== ADMIN_PASS) {
+            document.getElementById('login-error').style.display = 'block';
+            document.getElementById('admin-password').style.borderColor = 'var(--danger)';
+            setTimeout(() => {
+                document.getElementById('admin-password').style.borderColor = '';
+            }, 2000);
+            return;
+        }
+        try {
+            if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+            database.ref('.info/connected').once('value').then(() => {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-content').style.display = 'block';
+                loadStats();
+                loadKeys();
+                // Real-time listener
+                database.ref('keys').on('value', () => { loadStats(); loadKeys(); });
+                showToast('Connected to Firebase', 'success');
+            }).catch(err => {
+                showToast('Connection failed: ' + err.message, 'error');
+            });
+        } catch(e) {
+            showToast('Error: ' + e.message, 'error');
+        }
+    }
+
+    // ── Logout ──
+    function logoutAdmin() {
+        showModal('Exit Admin', 'Are you sure you want to logout?', () => {
+            document.getElementById('main-content').style.display = 'none';
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('admin-password').value = '';
+            document.getElementById('login-error').style.display = 'none';
+            if (database) database.ref('keys').off();
+        }, 'Logout', 'btn-danger');
+    }
+
+    // ── Time Calc ──
+    function calcExpiry(timeValue, timeUnit) {
+        let ms = Date.now();
+        switch (timeUnit) {
+            case 'minutes': ms += timeValue * 60000; break;
+            case 'hours': ms += timeValue * 3600000; break;
+            case 'days': ms += timeValue * 86400000; break;
+            case 'months': ms += timeValue * 2592000000; break;
+        }
+        return ms;
+    }
+
+    // ── Generate Key ──
+    function generateKey() {
+        const prefix = (document.getElementById('key-prefix').value.trim().toUpperCase() || "NOX").replace(/[^A-Z0-9]/g, '');
+        const timeValue = parseInt(document.getElementById('time-value').value);
+        const timeUnit = document.getElementById('time-unit').value;
+        const deviceLimit = parseInt(document.getElementById('device-limit').value);
+
+        if (!timeValue || timeValue < 1) return showToast('Invalid duration', 'error');
+        if (!deviceLimit || deviceLimit < 1) return showToast('Invalid device limit', 'error');
+
+        const seg = () => Math.random().toString(36).substr(2, 4).toUpperCase();
+        const key = `${prefix}-${seg()}-${seg()}-${seg()}`;
+        const expiresAt = calcExpiry(timeValue, timeUnit);
+
+        const keyData = {
+            key, createdAt: Date.now(), expiresAt, deviceLimit,
+            devices: {}, isActive: true, generatedBy: "admin",
+            duration: `${timeValue} ${timeUnit}`
+        };
+
+        database.ref('keys/' + key).set(keyData).then(() => {
+            document.getElementById('generated-key-value').textContent = key;
+            document.getElementById('key-details').innerHTML =
+                `<i class="fas fa-clock"></i> ${timeValue} ${timeUnit} · <i class="fas fa-mobile-screen"></i> 0/${deviceLimit} · <i class="fas fa-calendar-check"></i> ${new Date(expiresAt).toLocaleString()}`;
+            document.getElementById('key-display').style.display = 'block';
+            showToast('License key generated!', 'success');
+        }).catch(err => showToast('Error: ' + err.message, 'error'));
+    }
+
+    function copyGeneratedKey() {
+        const key = document.getElementById('generated-key-value').textContent;
+        if (key && key !== '—') {
+            navigator.clipboard.writeText(key).then(() => showToast('Key copied to clipboard', 'success'));
+        }
+    }
+
+    // ── Bulk Generate ──
+    function generateBulkKeys() {
+        const count = parseInt(document.getElementById('bulk-count').value);
+        if (count < 2 || count > 50) return showToast('Count must be 2–50', 'error');
+        const timeValue = parseInt(document.getElementById('bulk-time-value').value);
+        const timeUnit = document.getElementById('bulk-time-unit').value;
+        const deviceLimit = parseInt(document.getElementById('bulk-device-limit').value);
+        if (!timeValue || timeValue < 1) return showToast('Invalid duration', 'error');
+        if (!deviceLimit || deviceLimit < 1) return showToast('Invalid device limit', 'error');
+
+        const prefix = (document.getElementById('key-prefix').value.trim().toUpperCase() || "NOX").replace(/[^A-Z0-9]/g, '');
+        const progress = document.getElementById('bulk-progress');
+        const bar = document.getElementById('bulk-bar');
+        const status = document.getElementById('bulk-status');
+        progress.style.display = 'block';
+        let completed = 0;
+
+        for (let i = 0; i < count; i++) {
+            setTimeout(() => {
+                const seg = () => Math.random().toString(36).substr(2, 4).toUpperCase();
+                const key = `${prefix}-B${i+1}-${seg()}-${seg()}`;
+                const expiresAt = calcExpiry(timeValue, timeUnit);
+
+                database.ref('keys/' + key).set({
+                    key, createdAt: Date.now(), expiresAt, deviceLimit,
+                    devices: {}, isActive: true, generatedBy: "bulk",
+                    duration: `${timeValue} ${timeUnit}`
+                }).then(() => {
+                    completed++;
+                    bar.style.width = ((completed / count) * 100) + '%';
+                    status.textContent = `${completed}/${count} generated`;
+                    if (completed === count) {
+                        showToast(`${count} keys generated!`, 'success');
+                        setTimeout(() => { progress.style.display = 'none'; bar.style.width = '0%'; }, 2000);
+                    }
+                });
+            }, i * 80);
+        }
+    }
+
+    // ── Load Keys ──
+    function loadKeys() {
+        if (!database) return;
+        database.ref('keys').once('value').then(snapshot => {
+            const keysObj = snapshot.val();
+            let keysArray = [];
+            if (keysObj) {
+                keysArray = Object.keys(keysObj).map(kid => ({ id: kid, ...keysObj[kid] }));
+                keysArray.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            }
+            allKeysCache = keysArray;
+
+            const searchTerm = document.getElementById('search-keys').value.toLowerCase();
+            if (searchTerm) keysArray = keysArray.filter(k => k.key.toLowerCase().includes(searchTerm));
+
+            const now = Date.now();
+            keysArray = keysArray.filter(k => {
+                const expired = now > k.expiresAt;
+                const devCount = k.devices ? Object.keys(k.devices).length : 0;
+                const full = devCount >= k.deviceLimit;
+                if (currentFilter === 'active') return k.isActive && !expired && !full;
+                if (currentFilter === 'expired') return expired;
+                if (currentFilter === 'limited') return !expired && full;
+                if (currentFilter === 'inactive') return !k.isActive && !expired;
+                return true;
+            });
+
+            renderKeys(keysArray);
+            document.getElementById('keys-count').textContent = `Showing ${keysArray.length} of ${allKeysCache.length} keys`;
+        });
+    }
+
+    function renderKeys(keys) {
+        const container = document.getElementById('keys-list');
+        if (!keys.length) {
+            container.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>No licenses found</p></div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        keys.forEach(k => {
+            const now = Date.now();
+            const expired = now > k.expiresAt;
+            const usedCount = k.devices ? Object.keys(k.devices).length : 0;
+            const fullLimit = usedCount >= k.deviceLimit;
+
+            let statusClass = 'status-active', statusText = 'ACTIVE';
+            if (!k.isActive && !expired) { statusClass = 'status-inactive'; statusText = 'INACTIVE'; }
+            else if (expired) { statusClass = 'status-expired'; statusText = 'EXPIRED'; }
+            else if (fullLimit) { statusClass = 'status-limited'; statusText = 'FULL'; }
+
+            // Time remaining
+            let timeLeft = '';
+            if (!expired) {
+                const diff = k.expiresAt - now;
+                const days = Math.floor(diff / 86400000);
+                const hours = Math.floor((diff % 86400000) / 3600000);
+                timeLeft = days > 0 ? `${days}d ${hours}h left` : `${hours}h left`;
+            }
+
+            const div = document.createElement('div');
+            div.className = 'key-item';
+            div.innerHTML = `
+                <div class="key-info">
+                    <div class="key-code"><i class="fas fa-tag" style="font-size:0.65rem;color:var(--text-dim);"></i> ${k.key}</div>
+                    <div class="key-meta">
+                        <span><i class="fas fa-calendar"></i> ${new Date(k.createdAt).toLocaleDateString()}</span>
+                        <span><i class="fas fa-hourglass-half"></i> ${k.duration || '—'}</span>
+                        <span><i class="fas fa-mobile-screen"></i> ${usedCount}/${k.deviceLimit}</span>
+                        <span><i class="fas fa-clock"></i> ${expired ? 'Expired' : timeLeft}</span>
+                    </div>
+                </div>
+                <div class="key-status ${statusClass}">${statusText}</div>
+                <div class="key-actions">
+                    <button class="action-btn action-btn-copy" title="Copy key" onclick="copyKeyText('${k.key}')"><i class="fas fa-copy"></i></button>
+                    <button class="action-btn action-btn-deactivate" title="${k.isActive ? 'Deactivate' : 'Activate'}" onclick="toggleKey('${k.key}', ${k.isActive && !expired})"><i class="fas fa-power-off"></i></button>
+                    <button class="action-btn action-btn-extend" title="Extend expiry" onclick="extendKey('${k.key}')"><i class="fas fa-plus"></i></button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    // ── Key Actions ──
+    function copyKeyText(key) {
+        navigator.clipboard.writeText(key).then(() => showToast('Copied: ' + key, 'info'));
+    }
+
+    function toggleKey(key, currentlyActive) {
+        const action = currentlyActive ? 'Deactivate' : 'Activate';
+        showModal(action + ' Key', `${action} license key ${key}?`, () => {
+            database.ref('keys/' + key + '/isActive').set(!currentlyActive)
+                .then(() => showToast(`Key ${action.toLowerCase()}d`, 'success'));
+        }, action, currentlyActive ? 'btn-danger' : 'btn-primary');
+    }
+
+    function extendKey(key) {
+        const days = prompt("Extend by how many days?", "30");
+        if (days && parseInt(days) > 0) {
+            database.ref('keys/' + key + '/expiresAt')
+                .transaction(current => (current || Date.now()) + (parseInt(days) * 86400000))
+                .then(() => showToast(`Extended by ${days} days`, 'success'));
+        }
+    }
+
+    // ── Delete Operations ──
+    function confirmDeleteExpired() {
+        showModal('Purge Expired', 'Delete all expired license keys? This cannot be undone.', deleteExpiredKeys, 'Purge', 'btn-danger');
+    }
+
+    function deleteExpiredKeys() {
+        database.ref('keys').once('value').then(snap => {
+            const updates = {};
+            let count = 0;
+            const now = Date.now();
+            const keys = snap.val();
+            if (keys) Object.keys(keys).forEach(kid => { if (now > keys[kid].expiresAt) { updates[kid] = null; count++; } });
+            if (count === 0) return showToast('No expired keys found', 'info');
+            database.ref('keys').update(updates).then(() => showToast(`Deleted ${count} expired keys`, 'success'));
+        });
+    }
+
+    function confirmDeleteAll() {
+        showModal('⚠ Delete ALL Keys', 'This will permanently delete every single license key. Are you absolutely sure?', () => {
+            database.ref('keys').remove().then(() => showToast('All keys deleted', 'success'));
+        }, 'Delete Everything', 'btn-danger');
+    }
+
+    // ── Export ──
+    function exportKeysCSV() {
+        if (!allKeysCache.length) return showToast('No keys to export', 'error');
+        let csv = 'Key,Created,Expires,Duration,DeviceLimit,DevicesUsed,Status,Active\n';
+        const now = Date.now();
+        allKeysCache.forEach(k => {
+            const devCount = k.devices ? Object.keys(k.devices).length : 0;
+            const expired = now > k.expiresAt;
+            const status = expired ? 'EXPIRED' : (devCount >= k.deviceLimit ? 'FULL' : (k.isActive ? 'ACTIVE' : 'INACTIVE'));
+            csv += `"${k.key}","${new Date(k.createdAt).toISOString()}","${new Date(k.expiresAt).toISOString()}","${k.duration || ''}",${k.deviceLimit},${devCount},${status},${k.isActive}\n`;
+        });
+        downloadFile('nox-licenses.csv', csv, 'text/csv');
+        showToast('CSV exported', 'success');
+    }
+
+    function exportKeysJSON() {
+        if (!allKeysCache.length) return showToast('No keys to export', 'error');
+        downloadFile('nox-licenses.json', JSON.stringify(allKeysCache, null, 2), 'application/json');
+        showToast('JSON exported', 'success');
+    }
+
+    function downloadFile(name, content, type) {
+        const blob = new Blob([content], { type });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    // ── Stats ──
+    function loadStats() {
+        if (!database) return;
+        database.ref('keys').once('value').then(snap => {
+            const keys = snap.val();
+            let total = 0, active = 0, expired = 0, limited = 0, devicesTotal = 0;
+            const now = Date.now();
+            if (keys) {
+                Object.values(keys).forEach(k => {
+                    total++;
+                    const isExp = now > k.expiresAt;
+                    const devCount = k.devices ? Object.keys(k.devices).length : 0;
+                    devicesTotal += devCount;
+                    if (isExp) expired++;
+                    else if (devCount >= k.deviceLimit) limited++;
+                    else if (k.isActive) active++;
+                });
+            }
+            document.getElementById('stats-container').innerHTML = `
+                <div class="stat-card"><div class="stat-value">${total}</div><div class="stat-label">Total Keys</div></div>
+                <div class="stat-card"><div class="stat-value" style="color:var(--success);">${active}</div><div class="stat-label">Active</div></div>
+                <div class="stat-card"><div class="stat-value" style="color:var(--danger);">${expired}</div><div class="stat-label">Expired</div></div>
+                <div class="stat-card"><div class="stat-value" style="color:var(--warning);">${limited}</div><div class="stat-label">Device Full</div></div>
+                <div class="stat-card"><div class="stat-value" style="color:var(--accent);">${devicesTotal}</div><div class="stat-label">Devices</div></div>
+            `;
+        });
+    }
+
+    // ── Filter ──
+    function filterKeys(filterType, btnElement) {
+        currentFilter = filterType;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnElement) btnElement.classList.add('active');
+        loadKeys();
+    }
+
+    // ── Expose globals ──
+    window.filterKeys = filterKeys;
+    window.copyKeyText = copyKeyText;
+    window.toggleKey = toggleKey;
+    window.extendKey = extendKey;
+    window.generateKey = generateKey;
+    window.generateBulkKeys = generateBulkKeys;
+    window.copyGeneratedKey = copyGeneratedKey;
+    window.loginAdmin = loginAdmin;
+    window.logoutAdmin = logoutAdmin;
+    window.togglePasswordVisibility = togglePasswordVisibility;
+    window.confirmDeleteExpired = confirmDeleteExpired;
+    window.confirmDeleteAll = confirmDeleteAll;
+    window.exportKeysCSV = exportKeysCSV;
+    window.exportKeysJSON = exportKeysJSON;
+    window.closeModal = closeModal;
+    window.loadKeys = loadKeys;
+</script>
+</body>
+</html>
